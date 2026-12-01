@@ -122,6 +122,14 @@ export const SKILL_METADATA_TRANSLATIONS: Record<string, Record<Locale, Localize
       description: '通过选项驱动问询评估单 Agent 与多 Agent 协作方案，生成经过验证的执行工作流。仅用于用户要求的 Agent 执行规划，不因任务复杂而自动启动，也不启动子 Agent。',
     },
   },
+  'harness-doctor-acrazie': {
+    fr: {
+      description: 'Diagnostiquer et optimiser un harness de développement IA : installation, réglages, extensions et coût en contexte. Auditer ses instructions, skills et agents pour repérer les consignes obsolètes, contradictoires ou trop volumineuses.',
+    },
+    zh: {
+      description: '诊断并优化 AI 编程工具的安装、配置、扩展和上下文开销，或审查其指令文件、技能与代理定义，找出过时、冲突或冗余的指引。',
+    },
+  },
   'repo-modernizer-acrazie': {
     en: {
       description: 'Audit an existing repository setup, identify outdated tools, frameworks, and runtimes, and guide safe, step-by-step modernizations, upgrades, and paradigm shifts across 6 thematic pillars. Use when the user requests upgrades or modernization of an existing repository; not for opportunistic modernization during another task, greenfield scaffolding, or general code reviews.',
