@@ -1,0 +1,6 @@
+interface:
+  display_name: "Stack Radar / Acrazie"
+  short_description: "Scans an existing repository read-only to surface modern, performant, lightweight tooling, library, and stack opportunities"
+  default_prompt: "Use $stack-radar-acrazie to scan this repository read-only and surface modern, lightweight, performant tooling, library, and stack opportunities adapted to the codebase."
+policy:
+  allow_implicit_invocation: true
