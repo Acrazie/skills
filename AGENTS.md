@@ -35,7 +35,7 @@ skills/
    - **Mandatory PR Workflow**:
      - All material changes (adding, updating, or deleting a skill) must go through a dedicated branch and Pull Request. Direct commits or pushes to `main` are strictly forbidden (except for emergency hotfixes or automated release PRs).
      - PRs should be **squash-merged** into `main` using a single Conventional Commit message (e.g. `feat(ci-cd): update pipeline evidence`).
-     - Release Please tracks commits on `main` and manages the release PR + version tag, while `git-cliff` generates rich release notes and maintains `CHANGELOG.md`.
+     - Release Please manages the release PR, version tag, and `CHANGELOG.md`; `git-cliff` generates the GitHub Release notes.
    - **Standard Worktree Lifecycle**:
      ```bash
      # 1. Fetch latest main and provision dedicated worktree

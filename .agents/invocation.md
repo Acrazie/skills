@@ -43,9 +43,10 @@ an applicable approved contract can satisfy Interview's result without loading i
 
 Examples: a requested CI/CD task may select `ci-cd-acrazie` and read its matching
 internal stack/tool references after the applicable loading gate;
-"publish these changes" may select `git-ship-acrazie` for preparation, but its
-delivery recap and confirmation remain required. "Implement this feature" does
-not request a multi-agent planning interview or authorize spawning agents.
+"publish these changes" may select `git-ship-acrazie` for preparation. Give the
+delivery recap; ask for confirmation only if authorization is not already
+established. "Implement this feature" does not request a multi-agent planning
+interview or authorize spawning agents.
 
 ## Explicit-only exception: Skill Refiner
 
