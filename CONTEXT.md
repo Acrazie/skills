@@ -293,3 +293,21 @@ Optional visual vocabulary or a target-specific verification guide used only whe
 its conditions match the brief. It provides principles or questions to investigate,
 not a mandatory layout, style, concept quota or proof of current platform support.
 *Avoid*: Fixed recipe, copied example, universal compatibility certification.
+
+## Stack Radar
+
+**Stack Radar**:
+The read-only brownfield scanning skill (`stack-radar-acrazie`) that proactively surfaces modern, performant, and lightweight tooling, application libraries, and foundational stack opportunities adapted to an existing repository, without mutating files or replacing focused audits or migrations.
+*Avoid*: General repository audit, static tool ranking, automated migrator.
+
+**Applicability Triage**:
+A width-first classification of detected stack opportunities by local compatibility, verified impact, and adaptation effort, routing structural or high-risk choices to `audit-repository-acrazie` and tooling migrations to `repo-modernizer-acrazie`.
+*Avoid*: Exhaustive per-dependency comparison matrix, hype-driven replacement.
+
+**Ambitious Horizon**:
+A separate report zone in Stack Radar surfacing foundational stack shifts or emerging modern tools even without acute repository pain, explicitly marked with maturity, switching cost, and an audit-required status.
+*Avoid*: Quick win, default migration recommendation, unverified hype.
+
+**False Friend**:
+A modern or popular package, tool, or stack alternative explicitly discarded during Applicability Triage because local compatibility, maturity, or switching cost makes it unsuitable for the target repository.
+*Avoid*: Silent omission, obsolete dependency.
