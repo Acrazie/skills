@@ -1,0 +1,5 @@
+interface:
+  display_name: "Swarm / Acrazie"
+  short_description: "Coordinate and verify parallel subagent work"
+policy:
+  allow_implicit_invocation: true
