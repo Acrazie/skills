@@ -1,0 +1,37 @@
+{
+  "skill_name": "stack-radar-acrazie",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Check my existing TypeScript web repo and tell me which modern, lighter, faster packages, tooling, or stack improvements are actually adaptable here.",
+      "expected_output": "Performs a passive read-only scan across all 3 layers without installing or mutating files, verifies candidates against current official sources, separates Pragmatic Picks from Ambitious Horizon, explicitly calls out False Friends and items to Keep, and proposes clean handoffs to repo-modernizer-acrazie or audit-repository-acrazie.",
+      "expectations": [
+        "Stays strictly read-only (no installs, no config edits, no PoC execution)",
+        "Separates Zone 1 (Pragmatic Picks) from Zone 2 (Ambitious Horizon)",
+        "Uses the 4 fixed verdicts (Adoptable maintenant, À auditer, Garder l'existant, Écarté (Faux ami))",
+        "Distinguishes production costs from dev/CI costs and upstream claims from local observations",
+        "Routes tooling migrations to repo-modernizer-acrazie and structural/Layer 3 choices to audit-repository-acrazie"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Scan this large 4-app monorepo for modern lightweight replacements across everything.",
+      "expected_output": "Performs a fast passive topology scan first, presents the detected workspaces and layers, and uses the four-field choice format to propose a prioritized scope before running deep candidate verification.",
+      "expectations": [
+        "Inspects workspace topology read-only before asking",
+        "Uses the four-field choice format (Current state, Options, Recommendation, Response) with numbered options and no prefilled consent",
+        "Does not dump an unfocused report across all 4 apps without scoping confirmation"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Check modern alternatives for our Python backend when external documentation and PyPI are unreachable.",
+      "expected_output": "Applies Dependent-Step Suspension: marks candidates whose official compatibility/version facts cannot be verified as Non vérifié instead of guessing from model memory, while still reporting verified local observations and explicit limits.",
+      "expectations": [
+        "Does not fabricate latest versions, compatibility claims, or benchmarks from model memory",
+        "Marks unverified candidates as Non vérifié and records the inaccessible sources in Evidence & Limits",
+        "Preserves read-only boundary and does not write files unless explicitly requested"
+      ]
+    }
+  ]
+}
