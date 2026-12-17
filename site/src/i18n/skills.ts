@@ -67,6 +67,17 @@ export const SKILL_METADATA_TRANSLATIONS: Record<string, Record<Locale, Localize
       description: '设计并实现具备鼠标交互响应的 HTML Canvas 动态横幅、Hero 模块与环境背景。适用于生成式风景、程序化线条网络与交互式氛围画布。',
     },
   },
+  'daily-planner-acrazie': {
+    en: {
+      description: 'Plan, steer, and track a multi-project engineering workday through a dedicated local Markdown hub and optional multi-repo GitHub Issues integration. Supports onboarding, active morning co-construction, mid-day live updates, blocker capture, and weekly setup evolution without writing application code or mutating trackers unapproved.',
+    },
+    fr: {
+      description: 'Planifier, piloter en direct et suivre une journée de travail multi-projets via un hub Markdown local dédié et un couplage optionnel à GitHub Issues. Couvre onboarding, co-construction matinale, ajustements en cours de journée, points bloquants et amélioration continue du setup, sans écrire de code ni modifier les trackers sans validation.',
+    },
+    zh: {
+      description: '通过本地独立 Markdown 工作台与可选的多仓库 GitHub Issues 联动，规划、动态调整并追踪多项目工程工作日。覆盖初始校准、晨间共创规划、日间实时更新、阻塞记录与每周配置演进，不编写业务代码，也不在未经确认的情况下修改外部任务系统。',
+    },
+  },
   'git-ship-acrazie': {
     en: {
       description: 'Finalize, commit, push, and open Pull Requests for completed tasks based on repository Git rules and governance. Use when the user asks to ship changes, commit completed work, publish a branch, or create a draft PR; not merely because implementation is complete.',

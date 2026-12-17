@@ -1,0 +1,6 @@
+interface:
+  display_name: "Daily Planner / Acrazie"
+  short_description: "Plan, steer, and track a multi-project workday"
+  default_prompt: "Use $daily-planner-acrazie to scan my active projects and recent work, co-build my macro plan for the day, and track progress, blockers, and follow-up."
+policy:
+  allow_implicit_invocation: true
