@@ -33,7 +33,7 @@ export const CATEGORY_TRANSLATIONS: Record<string, Record<Locale, string>> = {
   },
 };
 
-export const SKILL_METADATA_TRANSLATIONS: Record<string, Record<Locale, LocalizedSkillMeta>> = {
+export const SKILL_METADATA_TRANSLATIONS: Record<string, Partial<Record<Locale, LocalizedSkillMeta>>> = {
   'autonomous-design-acrazie': {
     en: {
       description: 'Explore a topic and resolve relevant decisions autonomously under an initial mandate. Both modes document evidence, trade-offs and domain vocabulary; mode 2 then adds authorized implementation and testing. No ongoing interview, Git shipping or deployment.',
@@ -65,6 +65,14 @@ export const SKILL_METADATA_TRANSLATIONS: Record<string, Record<Locale, Localize
     },
     zh: {
       description: '设计并实现具备鼠标交互响应的 HTML Canvas 动态横幅、Hero 模块与环境背景。适用于生成式风景、程序化线条网络与交互式氛围画布。',
+    },
+  },
+  'daily-planner-acrazie': {
+    fr: {
+      description: 'Planifier, piloter en direct et suivre une journée de travail multi-projets via un hub Markdown local dédié et un couplage optionnel à GitHub Issues. Couvre onboarding avec revue de setup indépendante, skills compagnons personnalisables, plan du matin/lendemain, check-ins en direct, clôture du soir, bilan hebdomadaire, digests lecture seule et évolution approuvée du profil ; hors implémentation de code, création d’issue isolée, audit technique, diagnostic harness ou livraison Git.',
+    },
+    zh: {
+      description: '通过本地独立 Markdown 工作台与可选的多仓库 GitHub Issues 联动，规划、动态调整并追踪多项目工程工作日。涵盖带独立初始化审查的引导配置、可自定义协作技能、晨间与次日规划、日间实时记录、晚间收尾、每周复盘、只读工作历史摘要及经批准的配置演进；不负责业务代码实现、独立创建 Issue、深度仓库审计、Harness 诊断或 Git 发布。',
     },
   },
   'git-ship-acrazie': {

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const read = (file: string) => readFileSync(`${root}${file}`, 'utf8');
 const ids = [
+  'daily-planner-acrazie',
   'diagnostic-queue-runner-acrazie',
   'repository-readme-architect-acrazie',
   'mechanical-port-acrazie',
@@ -54,6 +55,8 @@ describe('portable subagent model selection', () => {
     expect(contract).toContain('fresh context without inherited author conversation');
     expect(read('skills/repository-readme-architect-acrazie/SKILL.md')).toContain('Before optional delegation');
     expect(read('skills/mechanical-port-acrazie/SKILL.md')).toContain('A same-context skill handoff is not a spawn');
+    expect(read('skills/daily-planner-acrazie/SKILL.md')).toMatch(/using the\s+`## Subagent model selection`\s+gate above/);
+    expect(read('skills/daily-planner-acrazie/references/setup-review.md')).toMatch(/fresh\s+context/);
   });
 
   test('planner carries a pending gate into prompts without executing or bypassing it', () => {
