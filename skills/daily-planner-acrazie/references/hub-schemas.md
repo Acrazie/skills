@@ -1,22 +1,60 @@
 # Hub Schemas and Storage Layout
 
-Store the planner hub outside code repositories so invoking the skill from any
-project directory opens the same cockpit. Localize Markdown headings and prose
-into the user's language while keeping YAML frontmatter keys canonical. Never
-write tokens, API keys, credentials, or expanded secret environment variables
-into any file below.
+Store the planner hub in a plain local Markdown folder outside code
+repositories so invoking the skill from any repository opens the same cockpit.
+Never write tokens, API keys, credentials, or expanded secret environment
+variables into any file below.
 
-## Hub path resolution
+## Canonical tokens vs localized prose
 
-1. Check `${XDG_CONFIG_HOME:-$HOME/.config}/daily-planner-acrazie/config.yaml`.
-   If present, read `hub_path` (expanding leading `~`).
-2. Otherwise check `~/daily-planner/PROFILE.md`.
-3. If neither exists, run onboarding (Mode 1). When the user selects a custom
-   location (for example inside an existing Obsidian vault), save the pointer:
+Write headings, task descriptions, and recaps in the user's language, but keep
+**all machine-parsed tokens strictly in canonical English** so state parsing
+never breaks across languages or sessions:
+- YAML frontmatter keys **and** enum values: `date`, `status` (`open | closed`),
+  `mode` (`full | express`), `sheet_type` (`workday | isolated`),
+  `daily_thread`, `projects`, `language`, `tracker_default`,
+  `morning_mode_default` (`full | express`), `updated_at`, `week`, `range`,
+  `days_tracked`, `days_closed`.
+- Table status/scope tokens: `active | paused`, `assigned | all-open | none`,
+  `watching | proposed | mitigated | declined`, `active | rolled_back`.
+- Inline markers: `[ ]`, `[-]`, `[x]`, `[>]`, `[~]`, `[carry: N]`,
+  `(revisit: YYYY-MM-DD)`, `(parked)`.
+
+## Cross-OS hub path resolution & sandbox fallback
+
+Resolve `<home>` to an absolute path before calling file tools.
+
+1. Check the pointer config file:
+   - macOS / Linux: `${XDG_CONFIG_HOME:-$HOME/.config}/daily-planner-acrazie/config.yaml`
+   - Windows: `%APPDATA%\daily-planner-acrazie\config.yaml`, then
+     `<home>\.config\daily-planner-acrazie\config.yaml`
+   - If the pointer exists, read `hub_path` (plus any optional `local_paths`
+     overrides for multi-machine repos). If `hub_path` is unreadable,
+     corrupted, or missing on disk, **stop and ask the user**—do not silently
+     re-run Mode 1.
+2. If no pointer file exists, check `<home>/daily-planner/PROFILE.md`.
+3. When switching back to the default `<home>/daily-planner/` path during
+   recalibration, update or delete `config.yaml` so an old pointer cannot
+   override the default.
+4. **Non-repo guard**: verify the target hub directory is not inside an
+   application Git repository (`git -C "<target>" rev-parse --is-inside-work-tree`
+   unless it is a dedicated private notes repo explicitly chosen by the user),
+   and refuse `$HOME` root or `/tmp`.
+5. **Sandbox fallback**: if the current harness blocks reading/writing outside
+   the active workspace, explain the sandbox limit clearly and ask the user to
+   grant access, supply a permitted path, or copy-paste the proposed Markdown
+   output (never claim a file was written if it was not).
+
+### Pointer file schema (`config.yaml`)
 
 ```yaml
-hub_path: ~/Documents/Obsidian/Work/daily-planner
+hub_path: /absolute/path/to/daily-planner
+local_paths: # optional per-machine overrides for synced private-Git hubs
+  owner/repo: /local/machine/path/to/repo
 ```
+
+Do **not** store `hub_path` inside `PROFILE.md` (keeps the hub portable if
+versioned in a private Git repository across machines).
 
 ## Directory layout
 
@@ -28,31 +66,34 @@ hub_path: ~/Documents/Obsidian/Work/daily-planner
 ├── days/
 │   └── YYYY-MM-DD.md
 └── reviews/
-    └── YYYY-Www.md
+    └── YYYY-Www.md   # ISO 8601 week-year (%G-W%V)
 ```
 
 ## Task status legend
 
-Use consistent Markdown checkboxes so both human readers and agents parse state
-cleanly:
+The Markdown body is the **single source of truth**—do not duplicate derived
+counters in YAML frontmatter. Keep **one occurrence per task** on a day sheet.
 
 | Marker | Meaning | Rules |
 | :--- | :--- | :--- |
-| `[ ]` | `todo` | Planned, not started yet |
+| `[ ]` | `todo` | Planned, not started |
 | `[-]` | `in_progress` | Actively underway |
 | `[x]` | `done` | Completed |
-| `[>]` | `carried_over` | Moved to a later day; append `[carry: N]` (alert at `N >= 3`) |
-| `[~]` | `invalidated` | Already done, obsolete, or intentionally dropped — always append a short reason |
+| `[>]` | `carried_over` | Leaves this sheet for a future workday; increment `[carry: N]` once at transition |
+| `[~]` | `invalidated` | Already done, obsolete, or intentionally dropped — mutate in place and append `*Reason: ...*` |
 
-Reference tracked project tasks by external identifier (`owner/repo#42`) instead
-of duplicating issue descriptions in local Markdown.
+- **Parked items**: when parking a task out of daily rotation into `BACKLOG.md`
+  or GitHub Issues, mark the original line `[~] <task> *(parked -> BACKLOG.md)*`
+  or move it out with a short note in the recap so it is neither re-imported as
+  `[>]` nor counted as an obsolete invalidation.
+- **External references**: reference project issues as `owner/repo#42` and PRs
+  explicitly as `owner/repo PR #42` so issue and PR numbers never collide.
 
 ## PROFILE.md template
 
 ```markdown
 ---
 language: en
-hub_path: ~/daily-planner
 tracker_default: github-gh
 morning_mode_default: full
 updated_at: YYYY-MM-DD
@@ -62,29 +103,52 @@ updated_at: YYYY-MM-DD
 
 ## Active Projects
 
-| Project | Local path | Tracker / Repo | Scan | Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| `<name>` | `~/code/<repo>` | `owner/repo` | `active` | Macro focus or role |
+| Project | Local path | Tracker / Repo | Issues scope | Context | Scan | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `<name>` | `~/code/<repo>` | `[HOST/]owner/repo` | `assigned` | `work` | `active` | Optional hybrid note e.g. `issues: linear:ENG` |
 
-Only rows marked `active` are scanned during morning discovery. Mark paused
-repositories `paused` instead of deleting history.
+- Only rows marked `active` are scanned during morning discovery. Mark inactive
+  repos `paused` instead of deleting history.
+- `Issues scope`: `assigned` (team repos), `all-open` (solo repos), or `none`
+  (skips `gh issue list`, useful for hybrid repos tracked in Linear/Jira).
+- `Context`: optional privacy boundary tag (e.g., `work`, `client-a`, `oss`) to
+  prevent cross-context leakage in issues, handoffs, and digests.
+
+## Companion Skills
+
+Map abstract functional roles to whatever skills or commands you actually use
+in your harness (discovered at onboarding, editable anytime, preserved across
+updates of this skill). Set `none` if unused.
+
+| Role | Skill / Command | Scope | Notes |
+| :--- | :--- | :--- | :--- |
+| Task specification / framing | `<installed skill or none>` | `global` | Optional project or harness scope |
+| Bounded technical audit | `<installed skill or none>` | `global` | |
+| Workflow / multi-agent planning | `<installed skill or none>` | `global` | |
+| Delegated design exploration | `<installed skill or none>` | `global` | |
+| Application Git shipping | `<installed skill or none>` | `global` | |
+| Coding-harness diagnostics | `<installed skill or none>` | `global` | |
+
+Users may add custom rows or per-project/per-harness overrides (e.g., Scope:
+`harness:claude-code` or `project:<name>`).
 
 ## Work Rhythm & Blocks
 
-- Flexible blocks: Morning / Afternoon (adjust to user preference)
+- Flexible blocks: Morning / Afternoon (adapt to preference)
 - Recurring fixed meetings or focus windows: <optional summary>
-- Morning style: Active co-construction (~10–15 min); express mode on request
+- Morning style: Active co-construction (~10–15 min) unless `morning_mode_default: express`
+- Backup / sync note: <e.g., local only or private Git repo; never public>
 
 ## Connected Tools & Discovery
 
-- Local Git inspection: enabled / disabled
-- GitHub CLI (`gh`): enabled / unavailable (never store tokens here)
-- Calendar connector: none (ask daily) / `<tool or MCP name>`
-- Additional trackers: none / `<tool or MCP name>`
+- Local Git inspection: `enabled` / `disabled`
+- GitHub CLI (`gh`): `enabled` / `unavailable` (never store tokens here)
+- Calendar connector: `none` (ask daily) / `<tool or MCP name>`
+- Additional trackers: `none` / `<tool or MCP name>`
 
 ## Learned Setup Rules
 
-- YYYY-MM-DD: <approved adjustment derived from recurring blockers>
+- YYYY-MM-DD: <approved reversible rule derived from recurring blockers>
 ```
 
 ## days/YYYY-MM-DD.md template
@@ -94,23 +158,21 @@ repositories `paused` instead of deleting history.
 date: YYYY-MM-DD
 status: open
 mode: full
-daily_thread: "<single main outcome for the day>"
+sheet_type: workday
+daily_thread: "<single main outcome or reactive focus for the day>"
 projects:
   - owner/repo
-carry_over_count: 0
-unplanned_count: 0
-blockers_logged: 0
 ---
 
 # YYYY-MM-DD — Daily Plan
 
 ## Daily Thread
-<One sentence describing the main outcome that makes today a good day.>
+<One sentence describing the main outcome (or reactive focus on P1/meeting-packed days).>
 
 ## Meetings & Fixed Blocks
 - HH:MM–HH:MM — <meeting or fixed commitment> (or "None reported")
 
-## Key Priorities (max 2–3)
+## Key Priorities (0–3)
 - [ ] **<Broad task intent>** — `owner/repo#42` *(optional `[carry: N]`)*
 - [ ] **<Broad task intent>** — `transverse`
 
@@ -122,41 +184,45 @@ blockers_logged: 0
 - **Afternoon:** <macro focus>
 
 ## Unplanned Work & Live Adjustments
-- <HH:MM> — `[x]` <work done outside the morning plan or plan pivot>
-
-## Invalidated / Dropped
-- [~] <task> — *Reason: already fixed in repo / no longer needed / out of scope*
+- [x] <work completed outside the morning plan> (HH:MM) — `owner/repo`
+- [-] <urgent incident currently underway> (HH:MM) — `owner/repo`
+- HH:MM — *Pivot:* <short note on plan adjustment>
 
 ## Blockers Encountered
 - `[tag]` (`project`) — <1-line description and impact>
 
 ## End-of-Day Recap
 - **Accomplished:** <factual summary of completed planned + unplanned work>
-- **Carried over:** <items moved forward with carry count>
+- **Carried over / Parked / Invalidated:** <concise disposition summary>
 - **Notes for tomorrow:** <short continuity cue>
 ```
 
-Update `carry_over_count`, `unplanned_count`, and `blockers_logged` in YAML
-frontmatter whenever those sections change, and set `status: closed` on evening
-close or next-morning catch-up.
+Keep `projects:` synchronized with the projects actually referenced on the
+sheet. Use `sheet_type: isolated` for ad-hoc weekend or holiday sheets so they
+do not break the Friday-to-Monday carry-over chain.
 
 ## BACKLOG.md template
 
-Reserve `BACKLOG.md` for non-GitHub transverse tasks, personal-work admin, and
-parked ideas so it never becomes a duplicate mirror of GitHub Issues.
+Reserve `BACKLOG.md` for upcoming short-term deadlines, non-GitHub transverse
+tasks, waiting items with revisit dates, and parked ideas—never mirror GitHub
+Issues here.
 
 ```markdown
 ---
 updated_at: YYYY-MM-DD
 ---
 
-# Transverse Backlog & Parked Ideas
+# Transverse Backlog & Upcoming Deadlines
+
+## Upcoming / Deadlines (max 3–5)
+- YYYY-MM-DD — `<project or transverse>` — <demo, release freeze, milestone>
 
 ## Active Transverse Tasks
 - [ ] <task not belonging to a code repository> *(added: YYYY-MM-DD)*
 
-## Parked / Someday
-- [ ] <idea or deferred item> *(added: YYYY-MM-DD, parked from: YYYY-MM-DD)*
+## Waiting / Parked
+- [ ] <item waiting on external input> *(revisit: YYYY-MM-DD, project: `<name>`)*
+- [ ] <parked idea or deferred item> *(added: YYYY-MM-DD, parked from: YYYY-MM-DD)*
 ```
 
 ## BLOCKERS.md template
@@ -170,9 +236,11 @@ updated_at: YYYY-MM-DD
 
 ## Recurring Patterns Watchlist
 
-| Tag | Pattern | Occurrences | Last seen | Status |
+| Tag | Pattern | Occurrences (30d) | Last seen | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `<tag>` | `<short recurring cause>` | `1` | `YYYY-MM-DD` | `watching / proposed / mitigated` |
+| `<tag>` | `<short recurring cause>` | `1` | `YYYY-MM-DD` | `watching` |
+
+Allowed `Status` values: `watching | proposed | mitigated | declined`.
 
 ## Blocker Log
 
@@ -181,9 +249,13 @@ updated_at: YYYY-MM-DD
 ## Applied Setup Adjustments
 
 - **YYYY-MM-DD** | Trigger: `<recurring pattern>` | Change in `PROFILE.md`: `<concrete reversible rule>` | Status: `active`
+
+Allowed adjustment `Status` values: `active | rolled_back`.
 ```
 
 ## reviews/YYYY-Www.md template
+
+Use ISO 8601 week-year naming (`%G-W%V`, Monday–Sunday range).
 
 ```markdown
 ---
@@ -196,19 +268,19 @@ days_closed: 0
 # Weekly Review — YYYY-Www
 
 ## Accomplishments by Project
-- **`<project>`**: <verified completed items and merged PRs/issues>
+- **`<project>`** *(context)*: <verified completed planned + unplanned items>
 - **`transverse`**: <verified completed transverse items>
 
 ## Plan vs Reality Signals
-- Planned completed vs carried over vs invalidated (from actual day sheets only)
+- Planned done vs carried over vs invalidated vs parked (counted from Markdown bodies)
 - Notable unplanned work that reshaped the week
 
-## Lingering Carry-Overs (>= 3 days)
-- <item, carry count, decision taken or needed>
+## Open Carry-Overs (>= 3)
+- <only still-open items at >= 3 carry-overs, with decision taken or needed>
 
 ## Top Recurring Blockers & Setup Adjustments
-- Observed pattern → proposed or approved adjustment to `PROFILE.md`
+- Observed pattern → proposed, approved, or rolled-back adjustment in `PROFILE.md`
 
 ## Focus Entering Next Week
-- <1–3 macro themes or open threads>
+- <1–3 macro themes or open threads read back on Monday morning>
 ```

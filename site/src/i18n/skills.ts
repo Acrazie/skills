@@ -68,14 +68,11 @@ export const SKILL_METADATA_TRANSLATIONS: Record<string, Record<Locale, Localize
     },
   },
   'daily-planner-acrazie': {
-    en: {
-      description: 'Plan, steer, and track a multi-project engineering workday through a dedicated local Markdown hub and optional multi-repo GitHub Issues integration. Supports onboarding, active morning co-construction, mid-day live updates, blocker capture, and weekly setup evolution without writing application code or mutating trackers unapproved.',
-    },
     fr: {
-      description: 'Planifier, piloter en direct et suivre une journée de travail multi-projets via un hub Markdown local dédié et un couplage optionnel à GitHub Issues. Couvre onboarding, co-construction matinale, ajustements en cours de journée, points bloquants et amélioration continue du setup, sans écrire de code ni modifier les trackers sans validation.',
+      description: 'Planifier, piloter en direct et suivre une journée de travail multi-projets via un hub Markdown local dédié et un couplage optionnel à GitHub Issues. Couvre onboarding avec revue de setup indépendante, skills compagnons personnalisables, plan du matin/lendemain, check-ins en direct, clôture du soir, bilan hebdomadaire, digests lecture seule et évolution approuvée du profil ; hors implémentation de code, création d’issue isolée, audit technique, diagnostic harness ou livraison Git.',
     },
     zh: {
-      description: '通过本地独立 Markdown 工作台与可选的多仓库 GitHub Issues 联动，规划、动态调整并追踪多项目工程工作日。覆盖初始校准、晨间共创规划、日间实时更新、阻塞记录与每周配置演进，不编写业务代码，也不在未经确认的情况下修改外部任务系统。',
+      description: '通过本地独立 Markdown 工作台与可选的多仓库 GitHub Issues 联动，规划、动态调整并追踪多项目工程工作日。涵盖带独立初始化审查的引导配置、可自定义协作技能、晨间与次日规划、日间实时记录、晚间收尾、每周复盘、只读工作历史摘要及经批准的配置演进；不负责业务代码实现、独立创建 Issue、深度仓库审计、Harness 诊断或 Git 发布。',
     },
   },
   'git-ship-acrazie': {

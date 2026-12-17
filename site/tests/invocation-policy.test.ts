@@ -55,6 +55,12 @@ describe('skill invocation policy', () => {
     expect(readSkill('ci-cd-acrazie')).toContain('No implicit');
     expect(readSkill('ci-cd-acrazie')).toContain('Masking is not isolation');
     expect(readSkill('ci-cd-acrazie')).toContain('Never invent build');
+    const dailyPlanner = readSkill('daily-planner-acrazie');
+    expect(dailyPlanner).toContain('Selection is not authorization');
+    expect(dailyPlanner).toContain('External tracker mutation gate');
+    expect(dailyPlanner).toContain('never edit `PROFILE.md` silently');
+    expect(dailyPlanner).toContain('Never implement application code');
+    expect(dailyPlanner).toContain('do not hardcode specific external');
   });
 
   test('localized catalogues show the same single explicit-only exception', () => {
