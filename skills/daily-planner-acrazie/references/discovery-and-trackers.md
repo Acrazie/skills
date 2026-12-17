@@ -12,9 +12,10 @@ Before asking calibration questions in Mode 1:
 1. Check hub pointer resolution and default path (see
    [hub-schemas.md](hub-schemas.md)). If an existing hub is found, inspect it
    read-only instead of recreating it.
-2. Inspect the current working directory (`git rev-parse --show-toplevel` and
-   `git remote -v` to detect `origin` vs fork `upstream`). Do **not** scan
-   unrelated sibling folders without asking.
+2. Inspect the current working directory (`git --no-optional-locks rev-parse
+   --show-toplevel` and `git --no-optional-locks remote -v` to detect `origin`
+   vs fork `upstream`, stripping any `userinfo@` credentials from displayed
+   URLs). Do **not** scan unrelated sibling folders without asking.
 3. Check GitHub CLI availability and active auth without printing tokens:
    `gh auth status --active` (never run `gh auth token` or `--show-token`).
 4. Note calendar or external tracker CLI/MCP tools already exposed in the
@@ -26,17 +27,22 @@ Before asking calibration questions in Mode 1:
 
 ## Morning 3-layer targeted discovery (read-only)
 
-Scan **only** projects marked `active` in `PROFILE.md` (applying any local path
-override from `config.yaml`). If an active repo is not in `PROFILE.md` but the
-user invokes from an ad-hoc repo (`cwd`), scan `cwd` opportunistically without
+Scan **only** projects marked `active` in `PROFILE.md` (applying any
+`local_paths` override from `config.yaml`, and expanding any leading `~` to an
+absolute path before calling `git -C`). If the user invokes from an ad-hoc repo
+(`cwd`) not listed in `PROFILE.md`, scan `cwd` opportunistically without
 forcing a profile edit. Disclose failed, missing, or unauthenticated sources
 honestly.
 
 ### Layer 1 — Local hub memory
 
-- Locate the latest prior sheet where `sheet_type` is `workday` (do not let an
-  isolated weekend/holiday sheet break Friday's carry-over chain; also note any
-  recent `isolated` sheet if still `open`).
+- Locate the latest prior sheet with `sheet_type: workday` **and** scan the
+  recent 7–14 day window for:
+  - any earlier sheet (either `workday` or `isolated`) still in `status: open`
+    so skipped-morning sheets never orphan a prior open day;
+  - any intervening `isolated` sheets (even `closed`) dated *after* that latest
+    `workday` sheet so Friday tasks finished `[x]` or invalidated `[~]` on the
+    weekend are reconciled cleanly on Monday.
   - Extract incomplete items (`[ ]`, `[-]`, `[>]`) without re-incrementing
     already-closed `[>]` counters (see
     [review-and-evolution.md](review-and-evolution.md)).
@@ -54,48 +60,60 @@ honestly.
 Keep queries bounded, metadata-only (no issue/PR `body` or `comments` by
 default to limit prompt-injection surface and token cost), and fast:
 
-- **Local Git** (when local path exists and local inspection is `enabled`):
-  - Always pass `--no-optional-locks` and quote `"<path>"` to avoid contention
-    with IDE/editor locks and spaces in paths.
-  - Current branch & dirty tree: `git --no-optional-locks -C "<path>" status --short --branch`
-  - Linked worktrees (bounded, e.g. up to 5 active worktrees):
-    `git --no-optional-locks -C "<path>" worktree list --porcelain`
+- **Local Git** (when local inspection is `enabled` and `Local path` is not
+  `none`):
+  - Expand any leading `~` to an absolute path first (`~` does not expand
+    inside quotes), always pass `--no-optional-locks`, and quote `"<abs_path>"`.
+  - Current branch & dirty tree: `git --no-optional-locks -C "<abs_path>" status --short --branch`
+  - Linked worktrees (ignore `prunable` and `bare` entries, cap at 5 active
+    worktrees): `git --no-optional-locks -C "<abs_path>" worktree list --porcelain`
   - User commits since last tracked sheet (anchor midnight to avoid dropping
-    morning commits; on Day 1 with no `<last_date>`, default to `3 days ago`):
+    morning commits; pass `--fixed-strings` so `+` in emails such as noreply
+    addresses matches literally; treat an empty repo with unborn `HEAD` as 0
+    commits; on Day 1 with no `<last_date>`, default to `3 days ago`):
     ```bash
-    author_email="$(git --no-optional-locks -C "<path>" config user.email 2>/dev/null || true)"
-    git --no-optional-locks -C "<path>" log --branches --since="<last_date> 00:00:00" ${author_email:+--author="$author_email"} --oneline -n 15
+    author_email="$(git --no-optional-locks -C "<abs_path>" config user.email 2>/dev/null || true)"
+    git --no-optional-locks -C "<abs_path>" log --branches --since="<last_date> 00:00:00" --fixed-strings ${author_email:+--author="$author_email"} --oneline -n 15
     ```
     (On Windows PowerShell or non-POSIX shells, run the equivalent native
     command without POSIX parameter expansion.)
-- **GitHub via `gh`** (when `[HOST/]owner/repo` is configured and `gh` is
-  `enabled`):
+- **GitHub via `gh`** (when `gh` is `enabled` and the active row is backed by
+  GitHub/GHES `[HOST/]owner/repo`):
+  - Validate `<host>` and `<slug>` contain no whitespace, shell metacharacters,
+    or leading `-` before passing them to `gh`.
   - Check auth per target host with `gh auth status --active --hostname <host>`
-    (or `gh auth status --json hosts` when supported) so an expired inactive
-    account on another host does not falsely fail discovery. Never run
-    `gh auth switch` silently.
+    (if using `gh auth status --json hosts`, note it exits `0` even when
+    expired—verify `state == "success"` explicitly). Never run `gh auth switch`
+    silently.
   - Respect each project's `Issues scope`:
-    - `assigned`: `gh issue list -R <slug> --assignee @me --state open --limit 15 --json number,title,labels,updatedAt`
-    - `all-open`: `gh issue list -R <slug> --state open --limit 15 --json number,title,labels,updatedAt`
+    - `assigned`: `gh issue list -R '<slug>' --assignee @me --state open --limit 15 --json number,title,labels,updatedAt`
+    - `all-open`: `gh issue list -R '<slug>' --state open --limit 15 --json number,title,labels,updatedAt`
     - `none`: skip `gh issue list` (e.g., hybrid repo using Linear/Jira).
-  - PRs and direct reviews (prioritize direct review requests, exclude drafts
-    from review queue, bound `--limit 10` and metadata fields only):
-    - Authored open PRs & recently merged PRs since `<last_date>` (converted
-      with local date awareness): `--json number,title,isDraft,reviewDecision,state,mergedAt,updatedAt`
-    - Direct review requests: `gh search prs --review-requested=@me --state=open --draft=false --limit 15 --json repository,number,title,updatedAt` (prefer `user-review-requested:@me` when supported to avoid noisy team/CODEOWNERS floods; filter to active repos).
-  - **Rate-limit & Express mode discipline**: when monitoring many repos,
-    prefer grouped `gh search` queries over per-repo loops; stop gracefully and
-    report partial coverage on HTTP `403`/`429` instead of retrying blindly. In
+  - PRs and direct reviews (exclude drafts from review queue, bound `--limit`,
+    metadata fields only):
+    - Authored open PRs: `gh pr list -R '<slug>' --author @me --state open --limit 10 --json number,title,isDraft,reviewDecision,updatedAt`
+    - Recently merged PRs (aware of local date): `gh pr list -R '<slug>' --author @me --state merged --search "merged:>=<last_date>" --limit 10 --json number,title,mergedAt,updatedAt`
+    - Direct review requests grouped per host using `GH_HOST=<host>` and
+      repeated `--repo owner/repo` (without `HOST/` prefix) **strictly for
+      `active` repos on that host** so paused or unrelated confidential repos
+      never enter context:
+      `GH_HOST=<host> gh search prs "user-review-requested:@me" --state=open --draft=false --repo owner/repo --limit 15 --json repository,number,title,isDraft,state,closedAt,updatedAt`
+      (fall back to `--review-requested=@me` if the positional qualifier is
+      unsupported by the local `gh` version).
+  - **Rate-limit & Express mode discipline**: stop gracefully and report
+    partial coverage on HTTP `403`/`429` instead of retrying blindly. In
     `express` mode, inspect only Layer 1 plus `cwd` and repos explicitly named
     by the user unless asked for a full scan.
   - **Re-checking linked `#id`s**: during Mode 4 (evening close) or prior-day
-    catch-up, verify the current `state` of linked `owner/repo#id` items on
-    GitHub so externally closed issues are caught cleanly.
+    catch-up, verify the current state of linked `owner/repo#id` items via
+    `gh issue view <id> -R '<slug>' --json state,stateReason` so externally
+    closed issues are caught cleanly.
 
 ### Layer 3 — Calendar and additional trackers (opportunistic)
 
-- Before calling any MCP tool in Layer 3, verify it is strictly **read-only**
-  and keep queries scoped to the minimum window configured in `PROFILE.md`.
+- Before calling **any CLI or MCP tool** in Layer 3, verify it is strictly
+  **read-only** and keep queries scoped to the minimum window configured in
+  `PROFILE.md`.
 - **Calendar**: query the user's local `00:00–23:59` window for the target
   date, ensure recurring events are expanded, exclude `declined` and
   `cancelled` events, and fetch time slots + short titles only (avoid full
@@ -106,35 +124,42 @@ default to limit prompt-injection surface and token cost), and fast:
 - If no calendar connector is available, state that briefly and ask for fixed
   commitments during dialogue.
 
-## External tracker mutation gate (issues only)
+## External tracker mutation gate (GitHub Issues only)
 
-- **Strict perimeter**: confirmed external mutations apply **only to issues**
-  (`title`, `body`, `@me`, existing labels, `close --reason`). PRs and
-  calendars remain strictly read-only here.
+- **Strict perimeter**: confirmed external mutations apply **strictly to GitHub
+  Issues only** (`title`, `body`, `@me`, existing labels, `close --reason`).
+  PRs, calendars, and additional trackers remain strictly read-only here.
+- **Always target `-R '<slug>'`**: pass `-R '[HOST/]owner/repo'` explicitly on
+  **every** write command (`create`, `comment`, `edit`, `close`) so invoking
+  from another `cwd` can never write to the wrong repository.
 - **No duplicate issues**: before proposing `gh issue create`, run a quick
-  read-only search (`gh issue list -R <slug> --search "<keywords>" --limit 5 --json number,title,state`)
+  read-only check across open and closed issues:
+  `gh issue list -R '<slug>' --state all --search "<keywords>" --limit 5 --json number,title,state`
   to verify an equivalent issue does not already exist.
-- **Safe defaults**:
+- **Safe CLI defaults**:
   - Prefer `gh issue comment` over `gh issue edit --body` when appending context
     to an existing issue; if editing a body is needed, read the current body
     first and show a diff.
-  - When closing an invalidated/dropped issue, pass `--reason "not planned"`
-    rather than leaving it marked `completed`.
-  - Pass multi-line bodies via quoted heredoc (`--body-file - <<'EOF' ... EOF`)
-    or a temporary file so `$VAR`, `$(...)`, and backticks never expand in the
-    shell.
+  - Pass multi-line or shell-sensitive bodies via `--body-file - <<'EOF' ... EOF`
+    for `create`, `comment`, and `edit` (and pass `--title` or short single-line
+    `--comment` in literal single quotes `'...'` with no shell expansion).
+  - Because `gh issue close` does **not** accept `--body-file`, when closing
+    with a multi-line or shell-sensitive closing note run
+    `gh issue comment <id> -R '<slug>' --body-file - <<'EOF' ... EOF` first,
+    then `gh issue close <id> -R '<slug>' --reason "<completed|not planned>"`.
+    Use `--reason "not planned"` for invalidated/dropped issues.
 - **Separate explicit approval**: never merge external mutation approval with
   local plan agreement, and reject vague pre-approvals ("create whatever issues
   are needed"). Before running any write, display:
 
 ```text
 Proposed external issue action:
-- Target: [HOST/]owner/repo (visibility: public / private, active account: <user>)
+- Target: [HOST/]owner/repo (visibility: public / private / internal, active account: <user>)
 - Action: create / comment / edit / close (--reason completed | not planned)
-- Issue / Title: <existing #id or exact new title>
+- Issue / Exact Title: <existing #id or exact project-scoped title — no secrets or other contexts>
 - Labels / Assignee: <existing labels or none> | <@me or none>
 - Exact Body:
-  <exact project-scoped text to send — no global Daily Thread, other contexts, local paths, or secrets>
+  <exact project-scoped text — no global Daily Thread, other contexts, local paths, or secrets>
 Confirm execution?
 ```
 
@@ -144,8 +169,9 @@ Confirm execution?
 
 ## Macro issue body template (project-scoped only)
 
-Keep issues broad and directional—never include the global multi-project
-`Daily Thread`, unrelated project/client names, local file paths, or secrets:
+Keep both the issue title and body broad, directional, and strictly scoped to
+the target project—never include the global multi-project `Daily Thread`,
+unrelated project/client names, local file paths, or secrets:
 
 ```markdown
 ## Intent
@@ -162,9 +188,9 @@ Keep issues broad and directional—never include the global multi-project
 ## Optional repo handoff brief (project-scoped only)
 
 When the user asks for a starting brief to switch into a dedicated repository
-session, scope it strictly to the target project/context and include the
-matching entry from `Companion Skills` in `PROFILE.md` when helpful (without
-invoking it):
+session, scope it strictly to the target project/context and resolve the
+matching `Companion Skills` entry from `PROFILE.md` (`project:<target>` >
+`harness:<current>` > `global`; omit if `none`, never invoke it here):
 
 ```markdown
 **Repo / Reference:** `[HOST/]owner/repo` (`#42` or `PR #42`)

@@ -33,7 +33,7 @@ export const CATEGORY_TRANSLATIONS: Record<string, Record<Locale, string>> = {
   },
 };
 
-export const SKILL_METADATA_TRANSLATIONS: Record<string, Record<Locale, LocalizedSkillMeta>> = {
+export const SKILL_METADATA_TRANSLATIONS: Record<string, Partial<Record<Locale, LocalizedSkillMeta>>> = {
   'autonomous-design-acrazie': {
     en: {
       description: 'Explore a topic and resolve relevant decisions autonomously under an initial mandate. Both modes document evidence, trade-offs and domain vocabulary; mode 2 then adds authorized implementation and testing. No ongoing interview, Git shipping or deployment.',

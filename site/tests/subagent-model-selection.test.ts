@@ -55,8 +55,8 @@ describe('portable subagent model selection', () => {
     expect(contract).toContain('fresh context without inherited author conversation');
     expect(read('skills/repository-readme-architect-acrazie/SKILL.md')).toContain('Before optional delegation');
     expect(read('skills/mechanical-port-acrazie/SKILL.md')).toContain('A same-context skill handoff is not a spawn');
-    expect(read('skills/daily-planner-acrazie/SKILL.md')).toContain('using the `## Subagent model selection` gate above');
-    expect(read('skills/daily-planner-acrazie/references/setup-review.md')).toContain('fresh\n  context');
+    expect(read('skills/daily-planner-acrazie/SKILL.md')).toMatch(/using the\s+`## Subagent model selection`\s+gate above/);
+    expect(read('skills/daily-planner-acrazie/references/setup-review.md')).toMatch(/fresh\s+context/);
   });
 
   test('planner carries a pending gate into prompts without executing or bypassing it', () => {

@@ -15,14 +15,20 @@ never breaks across languages or sessions:
   `daily_thread`, `projects`, `language`, `tracker_default`,
   `morning_mode_default` (`full | express`), `updated_at`, `week`, `range`,
   `days_tracked`, `days_closed`.
-- Table status/scope tokens: `active | paused`, `assigned | all-open | none`,
+- Table status, scope, and tool tokens: `active | paused`,
+  `assigned | all-open | none`, `enabled | disabled | unavailable`,
+  `global | harness:<id> | project:<name>`, `none`, `transverse`,
   `watching | proposed | mitigated | declined`, `active | rolled_back`.
-- Inline markers: `[ ]`, `[-]`, `[x]`, `[>]`, `[~]`, `[carry: N]`,
-  `(revisit: YYYY-MM-DD)`, `(parked)`.
+- Inline markers and references: `[ ]`, `[-]`, `[x]`, `[>]`, `[~]`,
+  `[carry: N]`, `(revisit: YYYY-MM-DD)`, `*(parked -> BACKLOG.md)*`,
+  `*(parked -> GitHub)*`, `*(deferred — P1/meetings)*`, `owner/repo#N`,
+  `owner/repo PR #N`, and the 7 canonical blocker tags defined in
+  [review-and-evolution.md](review-and-evolution.md).
 
 ## Cross-OS hub path resolution & sandbox fallback
 
-Resolve `<home>` to an absolute path before calling file tools.
+Resolve `<home>` and any leading `~` to an absolute path before calling file
+tools or passing paths to `git -C`.
 
 1. Check the pointer config file:
    - macOS / Linux: `${XDG_CONFIG_HOME:-$HOME/.config}/daily-planner-acrazie/config.yaml`
@@ -36,10 +42,13 @@ Resolve `<home>` to an absolute path before calling file tools.
 3. When switching back to the default `<home>/daily-planner/` path during
    recalibration, update or delete `config.yaml` so an old pointer cannot
    override the default.
-4. **Non-repo guard**: verify the target hub directory is not inside an
-   application Git repository (`git -C "<target>" rev-parse --is-inside-work-tree`
-   unless it is a dedicated private notes repo explicitly chosen by the user),
-   and refuse `$HOME` root or `/tmp`.
+4. **Non-repo guard**: before creating or writing to `<target>`, walk up to the
+   nearest existing directory (`<nearest_existing_dir>`) when `<target>` does
+   not exist yet, and run `git --no-optional-locks -C "<nearest_existing_dir>"
+   rev-parse --is-inside-work-tree` so it never fails open with exit 128.
+   Refuse any application Git repository (allow a dedicated private notes Git
+   repo only when the hub itself is its root and explicitly chosen by the
+   user), and refuse `$HOME` / `%USERPROFILE%` root or `/tmp` / `%TEMP%`.
 5. **Sandbox fallback**: if the current harness blocks reading/writing outside
    the active workspace, explain the sandbox limit clearly and ask the user to
    grant access, supply a permitted path, or copy-paste the proposed Markdown
@@ -51,8 +60,11 @@ Resolve `<home>` to an absolute path before calling file tools.
 hub_path: /absolute/path/to/daily-planner
 local_paths: # optional per-machine overrides for synced private-Git hubs
   owner/repo: /local/machine/path/to/repo
+  my-local-project: /local/machine/path/to/non-github-repo
 ```
 
+Key lookup order for `local_paths`: match `Tracker / Repo` (`[HOST/]owner/repo`)
+first; if the project is local-only or non-GitHub, match `Project` (`<name>`).
 Do **not** store `hub_path` inside `PROFILE.md` (keeps the hub portable if
 versioned in a private Git repository across machines).
 
@@ -79,13 +91,14 @@ counters in YAML frontmatter. Keep **one occurrence per task** on a day sheet.
 | `[ ]` | `todo` | Planned, not started |
 | `[-]` | `in_progress` | Actively underway |
 | `[x]` | `done` | Completed |
-| `[>]` | `carried_over` | Leaves this sheet for a future workday; increment `[carry: N]` once at transition |
+| `[>]` | `carried_over` | Leaves this sheet for a future workday; increment `[carry: N]` once at transition (except pre-deferred P1 items) |
 | `[~]` | `invalidated` | Already done, obsolete, or intentionally dropped — mutate in place and append `*Reason: ...*` |
 
-- **Parked items**: when parking a task out of daily rotation into `BACKLOG.md`
-  or GitHub Issues, mark the original line `[~] <task> *(parked -> BACKLOG.md)*`
-  or move it out with a short note in the recap so it is neither re-imported as
-  `[>]` nor counted as an obsolete invalidation.
+- **Parked items (canonical form)**: when parking a task out of daily rotation
+  into `BACKLOG.md` or GitHub Issues, mutate the line in place to
+  `[~] <task> *(parked -> BACKLOG.md)*` or `[~] <task> *(parked -> GitHub)*`.
+  These lines are neither re-imported as `[>]` nor counted as `invalidated` in
+  Mode 5.
 - **External references**: reference project issues as `owner/repo#42` and PRs
   explicitly as `owner/repo PR #42` so issue and PR numbers never collide.
 
@@ -108,7 +121,8 @@ updated_at: YYYY-MM-DD
 | `<name>` | `~/code/<repo>` | `[HOST/]owner/repo` | `assigned` | `work` | `active` | Optional hybrid note e.g. `issues: linear:ENG` |
 
 - Only rows marked `active` are scanned during morning discovery. Mark inactive
-  repos `paused` instead of deleting history.
+  repos `paused` instead of deleting history; use `Local path: none` for
+  remote-only projects.
 - `Issues scope`: `assigned` (team repos), `all-open` (solo repos), or `none`
   (skips `gh issue list`, useful for hybrid repos tracked in Linear/Jira).
 - `Context`: optional privacy boundary tag (e.g., `work`, `client-a`, `oss`) to
@@ -122,15 +136,22 @@ updates of this skill). Set `none` if unused.
 
 | Role | Skill / Command | Scope | Notes |
 | :--- | :--- | :--- | :--- |
-| Task specification / framing | `<installed skill or none>` | `global` | Optional project or harness scope |
+| Task specification / framing | `<installed skill or none>` | `global` | Optional usage note |
 | Bounded technical audit | `<installed skill or none>` | `global` | |
 | Workflow / multi-agent planning | `<installed skill or none>` | `global` | |
 | Delegated design exploration | `<installed skill or none>` | `global` | |
 | Application Git shipping | `<installed skill or none>` | `global` | |
 | Coding-harness diagnostics | `<installed skill or none>` | `global` | |
 
-Users may add custom rows or per-project/per-harness overrides (e.g., Scope:
-`harness:claude-code` or `project:<name>`).
+**Scope resolution rules**:
+- Users may add custom rows or overrides using `global`, `harness:<id>`, or
+  `project:<name>`.
+- Resolve matching rows strictly for the active target with precedence:
+  `project:<target>` > `harness:<current>` > `global`. Never match a row scoped
+  to a different project or a different harness.
+- A more specific row set to `none` disables any less specific fallback. If no
+  skill is mapped (or resolved to `none`), redirect generically by role without
+  inventing a skill name.
 
 ## Work Rhythm & Blocks
 
@@ -198,8 +219,8 @@ projects:
 ```
 
 Keep `projects:` synchronized with the projects actually referenced on the
-sheet. Use `sheet_type: isolated` for ad-hoc weekend or holiday sheets so they
-do not break the Friday-to-Monday carry-over chain.
+sheet. Use `sheet_type: isolated` for ad-hoc weekend, holiday, or paused-rotation
+sheets so they do not break the Friday-to-Monday carry-over chain.
 
 ## BACKLOG.md template
 
@@ -221,7 +242,7 @@ updated_at: YYYY-MM-DD
 - [ ] <task not belonging to a code repository> *(added: YYYY-MM-DD)*
 
 ## Waiting / Parked
-- [ ] <item waiting on external input> *(revisit: YYYY-MM-DD, project: `<name>`)*
+- [ ] <item waiting on external input> *(revisit: YYYY-MM-DD)* — `<project>`
 - [ ] <parked idea or deferred item> *(added: YYYY-MM-DD, parked from: YYYY-MM-DD)*
 ```
 
@@ -236,9 +257,9 @@ updated_at: YYYY-MM-DD
 
 ## Recurring Patterns Watchlist
 
-| Tag | Pattern | Occurrences (30d) | Last seen | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| `<tag>` | `<short recurring cause>` | `1` | `YYYY-MM-DD` | `watching` |
+| Tag | Pattern | Occurrences (30d) | Last seen | Status | Status date |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `<tag>` | `<short recurring cause>` | `1` | `YYYY-MM-DD` | `watching` | `YYYY-MM-DD` |
 
 Allowed `Status` values: `watching | proposed | mitigated | declined`.
 
