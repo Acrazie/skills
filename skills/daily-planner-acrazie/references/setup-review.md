@@ -60,14 +60,18 @@ subagent, or uninspectable scopes). Never fabricate green checks.
   hub directory (or is absent when intentionally using the default path, with
   no stale pointer left behind). Flag any orphaned `local_paths` keys that do
   not match an active/paused row in `PROFILE.md` as a `Warning`.
-- Check `git --no-optional-locks -C "<abs_hub>" rev-parse --show-toplevel`:
+- Check `git --no-optional-locks -C '<abs_hub>' rev-parse --show-toplevel`
+  (passing the expanded absolute path in literal single quotes with internal
+  `'` escaped as `'\''`, or via direct argv):
   - **`Blocker`** if the hub lies inside an application Git repository, `$HOME`
     / `%USERPROFILE%` root, or `/tmp` / `%TEMP%`.
   - If the hub is its **own** dedicated notes Git repo root, inspect its
     remotes (stripping `userinfo@` credentials): for GitHub remotes with `gh`
     enabled, verify `gh repo view '<remote-slug>' --json visibility,isPrivate`
-    (`Blocker` if public; `Unverified` if non-GitHub or unreachable; `Warning`
-    if private-repo sync is undocumented in `Backup / sync note`).
+    and require **`visibility == "PRIVATE"`** (`Blocker` if `visibility !=
+    "PRIVATE"`—blocking both `PUBLIC` and org-wide `INTERNAL` repos even when
+    `isPrivate: true`; `Unverified` if non-GitHub or unreachable; `Warning` if
+    private-repo sync is undocumented in `Backup / sync note`).
 - Required files (`PROFILE.md`, `BACKLOG.md`, `BLOCKERS.md`, `days/`,
   `reviews/`) exist, preserve valid canonical YAML frontmatter/enum tokens, and
   do not duplicate `hub_path` inside `PROFILE.md`.
@@ -80,15 +84,15 @@ subagent, or uninspectable scopes). Never fabricate green checks.
 - **Local Git repos** (skip when local inspection is `disabled` or `Local path`
   is `none`): resolve `local_paths` override if present, expand leading `~` to
   an absolute path, and verify the path exists and is a valid Git repo via
-  `git --no-optional-locks -C "<abs_path>" rev-parse --git-dir`. If the repo
-  has a GitHub remote (stripping `userinfo@`) that clearly diverges from its
-  configured `owner/repo`, emit a `Warning` (ignore local-only repos without a
-  remote).
+  `git --no-optional-locks -C '<abs_path>' rev-parse --git-dir` (literal single
+  quotes with `'` escaped as `'\''`, or direct argv). If the repo has a GitHub
+  remote (stripping `userinfo@`) that clearly diverges from its configured
+  `owner/repo`, emit a `Warning` (ignore local-only repos without a remote).
 - **GitHub CLI (`gh`)** (only when `gh` is `enabled` and only for active rows
   backed by GitHub/GHES): verify active auth per referenced host via
   `gh auth status --active --hostname '<host>'` (or verify `state == "success"`
   in `--json hosts`) and verify reachability via
-  `gh repo view '<slug>' --json nameWithOwner,isPrivate,hasIssuesEnabled`,
+  `gh repo view '<slug>' --json nameWithOwner,visibility,isPrivate,hasIssuesEnabled`,
   emitting a `Warning` if `hasIssuesEnabled: false` while `Issues scope` is not
   `none`.
 - **Calendar / additional trackers**: verify any configured connector is
@@ -113,8 +117,9 @@ subagent, or uninspectable scopes). Never fabricate green checks.
 Present the reviewer's findings faithfully to the user (with any detected
 secrets redacted), strictly split into four disjoint sections:
 - **Blockers**: broken paths, invalid `config.yaml`, hub inside an app repo or
-  public Git remote, auth/slug failure on an active GitHub repo, leaked secret
-  (redacted), gate-weakening rule, or corrupted schema.
+  non-`PRIVATE` Git remote (`PUBLIC` or `INTERNAL`), auth/slug failure on an
+  active GitHub repo, leaked secret (redacted), gate-weakening rule, or
+  corrupted schema.
 - **Warnings**: confirmed non-blocking issues (missing `Context` tag across
   mixed public/private repos, `hasIssuesEnabled: false` with non-`none` scope,
   orphaned `local_paths` key, remote/slug mismatch, confirmed missing/typo

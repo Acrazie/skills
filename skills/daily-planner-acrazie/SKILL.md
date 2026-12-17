@@ -142,9 +142,10 @@ Read relevant `reviews/` first, then recent `days/` sheets.
 
 - **Multi-context guard**: if the user asks for a generic standup, 1:1, or
   shareable digest without naming a project or `Context` while `PROFILE.md`
-  defines multiple distinct `Context` values, ask which project/context to
-  target first (or split the output clearly by `Context` with a reminder not to
-  share unfiltered).
+  defines multiple distinct `Context` values **or** mixes `Context`-tagged
+  projects with untagged projects (treating untagged as a separate context),
+  ask which project/context to target first (or split the output clearly by
+  `Context` with a reminder not to share unfiltered).
 - **Scoped filtering**: when scoped to a project or `Context`, exclude global
   `Daily Thread`, unrelated `Meetings & Fixed Blocks`, `transverse` items, and
   ad-hoc repos by default unless the user explicitly asks to include them.
@@ -195,18 +196,25 @@ Load [references/hub-schemas.md](references/hub-schemas.md) when formatting new
 sheets, and [references/review-and-evolution.md](references/review-and-evolution.md)
 when reconciling prior open days, `>= 3` carry-overs, or recurring blockers.
 
-- **Pre-planned or early-capture refresh**: if today's `days/YYYY-MM-DD.md`
-  already exists in `status: open` (from `plan tomorrow` or an early Mode 3
-  capture) and the user initiates morning planning, re-read it, run a light
-  Layer 2/3 delta, and refine the sheet in place.
+- **Pre-planned or early-capture refresh**: when today's `days/YYYY-MM-DD.md`
+  already exists in `status: open` and the user starts morning planning:
+  - *Early Mode 3 capture* (`sheet_type: isolated`, unreconciled): preserve all
+    already-logged entries, run **full Layer 1 + Layer 2/3 discovery**, promote
+    to `sheet_type: workday` (unless the user wants an isolated day), and
+    refine in place.
+  - *Pre-planned via `plan tomorrow`*: run a **Layer 1 reconciliation pass**
+    (catching any prior sheet still `open` or updated/closed after `plan
+    tomorrow`, intervening `isolated` sheets, and items due on the target date)
+    plus a light Layer 2/3 delta, and refine in place.
 - **`plan tomorrow` guards**: always confirm the exact target `YYYY-MM-DD`
   date (especially between `00:00` and `04:00` or on Fridays), refine in place
   if tomorrow's sheet already exists, and if today's sheet is still `open`, ask
   whether to close today first or prepare tomorrow without closing today.
-- **Isolated sheets (`sheet_type: isolated`)**: when planning an ad-hoc
-  weekend, holiday, or isolated P1 session, set `sheet_type: isolated` and do
-  **not** force triage of the prior `workday` sheet's carry-overs so they
-  remain intact for the next normal workday.
+- **Isolated sheets (`sheet_type: isolated`)**: use `sheet_type: isolated` for
+  ad-hoc weekend, holiday, isolated P1 sessions, and unreconciled
+  skipped-morning sheets (Mode 3 / Mode 4), and do **not** force triage of the
+  prior `workday` sheet's carry-overs so they remain intact for the next normal
+  workday.
 
 1. **Targeted 3-layer discovery (read-only, active projects only)**:
    - **Layer 1**: latest prior `workday` sheet **plus** any earlier `status:
@@ -267,18 +275,22 @@ when proposing a GitHub Issue or drafting a project-scoped repo handoff brief
 (resolving `Companion Skills` from `PROFILE.md`).
 
 Re-read the target day sheet fresh from disk before every edit. If the morning
-was skipped and no sheet exists yet, create a lightweight sheet for the active
-date instead of forcing Mode 2, and note if the previous `workday` sheet is
-still unreconciled so it is not orphaned.
+was skipped and no sheet exists yet, create a lightweight sheet marked
+**`sheet_type: isolated`** for the active date instead of forcing Mode 2, so
+prior `workday` carry-overs (whether from an `open` or `closed` sheet) are
+never orphaned; note if the previous `workday` sheet still has unreconciled
+items.
 
 - **Post-close edits (when the sheet is already `status: closed`)**:
   - For a late completion `[x]`, invalidation `[~]`, or blocker: keep
-    `status: closed`, mutate any existing `[>]` line **in place** (removing its
-    `[>]` and `[carry: N]` increment) or append `[x]` under `Unplanned Work &
-    Live Adjustments`, and refresh `End-of-Day Recap`.
-  - For any newly added open `[ ]` or in-progress `[-]` task: **must** reopen
-    `status: open` (confirming/notifying the user) so a `closed` sheet never
-    contains `[ ]` or `[-]`.
+    `status: closed`, mutate any existing `[>]` line **in place** (replacing
+    `[>]` and removing its `[carry: N]` tag) or append `[x]` under `Unplanned
+    Work & Live Adjustments`, and refresh `End-of-Day Recap`.
+  - For any newly added `[ ]`/`[-]` task **or resuming an existing `[>]` line**
+    back to `[-]`/`[ ]`: **must** reopen `status: open` (confirming/notifying
+    the user) and reverse the close `+1` on any resumed line's `[carry: N]`
+    (removing `[carry: 1]` or decrementing `N` to `N-1`), so a `closed` sheet
+    never contains `[ ]` or `[-]`.
 - **Surgical capture** (quick log of a completion, blocker, unplanned task, or
   invalidation): keep replies to 2–4 lines, infer the project from `cwd` when
   obvious, update the sheet cleanly, and defer `PROFILE.md` evolution proposals
@@ -298,11 +310,16 @@ still unreconciled so it is not orphaned.
 ## Mode 4 — Evening close
 
 Read [references/discovery-and-trackers.md](references/discovery-and-trackers.md)
-and [references/review-and-evolution.md](references/review-and-evolution.md).
+and [references/review-and-evolution.md](references/review-and-evolution.md);
+load [references/hub-schemas.md](references/hub-schemas.md) when creating a
+retrospective skipped-morning sheet or syncing `BACKLOG.md`/`BLOCKERS.md`.
 Optional and forgiving; respects the `04:00` night cutoff (including late
-retrospective closes when morning was skipped) and creates a brief
-retrospective sheet if the morning was skipped (flagging any earlier open
-`workday` sheet to close briefly now or leave for tomorrow's Layer 1 catch-up).
+retrospective closes when morning was skipped). If the morning was skipped,
+create the retrospective sheet as **`sheet_type: isolated`** unless it
+explicitly reconciles the prior `workday` sheet's carry-overs (promoting to
+`sheet_type: workday` only when reconciled), and flag both any earlier `open`
+`workday` sheet and any unreconciled `[>]` items from the last `closed`
+`workday` sheet to settle briefly now or leave for tomorrow's Layer 1 catch-up.
 
 1. Re-read the active day sheet, optionally run a quick read-only Git/PR check
    plus state re-check of linked `#id`s (`gh issue view <id> -R '<slug>' --json
@@ -310,10 +327,11 @@ retrospective sheet if the morning was skipped (flagging any earlier open
 2. Reconcile every item so **no `[ ]` or `[-]` remains on a `closed` sheet**:
    mark done `[x]`, invalidated `[~]` (with reason), parked (`[~] <task>
    *(parked -> BACKLOG.md)*` or `*(parked -> GitHub)*`), or carried over `[>]`
-   (incrementing `[carry: N]` once here—leaving any pre-deferred `[>]` item's
-   `[carry: N]` unchanged). Capture remaining blockers and propose any
-   confirmed issue comments or closures (`--reason "not planned"` for
-   invalidated issues).
+   (incrementing `[carry: N]` **only** when transitioning from `[ ]`/`[-]` to
+   `[>]`—never re-incrementing any line already marked `[>]`, whether
+   pre-deferred or carried prior to a Mode 3 reopen). Capture remaining
+   blockers and propose any confirmed issue comments or closures (`--reason
+   "not planned"` for invalidated issues).
 3. Write the End-of-Day Recap, set `status: closed`, sync `BACKLOG.md` /
    `BLOCKERS.md`, and surface any recurring-blocker `PROFILE.md` proposal for
    explicit approval.

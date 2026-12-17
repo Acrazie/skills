@@ -41,17 +41,19 @@ honestly.
   - any earlier sheet (either `workday` or `isolated`) still in `status: open`
     so skipped-morning sheets never orphan a prior open day;
   - any intervening `isolated` sheets (even `closed`) dated *after* that latest
-    `workday` sheet so Friday tasks finished `[x]` or invalidated `[~]` on the
-    weekend are reconciled cleanly on Monday.
+    `workday` sheet so both weekend/skipped-morning resolutions (`[x]`/`[~]`)
+    **and** any newly logged unfinished/carried items (`[ ]`, `[-]`, `[>]`)
+    from those `isolated` sheets are carried into reconciliation.
   - Extract incomplete items (`[ ]`, `[-]`, `[>]`) without re-incrementing
     already-closed `[>]` counters (see
     [review-and-evolution.md](review-and-evolution.md)).
   - Surface every `Key Priority` with `carry >= 3`.
 - Read `## Focus Entering Next Week` from the most recent `reviews/%G-W%V.md`.
-- Read `BACKLOG.md`:
-  - Surface `Upcoming / Deadlines` entries due within the next ~7 days.
-  - Surface `Waiting / Parked` entries whose `(revisit: YYYY-MM-DD)` is today
-    or past due (without incrementing `[carry]`).
+- Read `BACKLOG.md` anchored to the **target sheet date** (not blindly `today`,
+  so `plan tomorrow` surfaces tomorrow's items accurately):
+  - Surface `Upcoming / Deadlines` entries due within ~7 days of the target date.
+  - Surface `Waiting / Parked` entries whose `(revisit: YYYY-MM-DD)` is on or
+    before the target date (without incrementing `[carry]`).
 - Read `BLOCKERS.md` (`Recurring Patterns Watchlist`) for any `watching`
   pattern at threshold or active risk relevant to today.
 
@@ -63,20 +65,23 @@ default to limit prompt-injection surface and token cost), and fast:
 - **Local Git** (when local inspection is `enabled` and `Local path` is not
   `none`):
   - Expand any leading `~` to an absolute path first (`~` does not expand
-    inside quotes), always pass `--no-optional-locks`, and quote `"<abs_path>"`.
-  - Current branch & dirty tree: `git --no-optional-locks -C "<abs_path>" status --short --branch`
+    inside quotes), always pass `--no-optional-locks`, and pass `'<abs_path>'`
+    in literal single quotes (escaping internal `'` as `'\''`) or via direct
+    argv so no shell expansion occurs.
+  - Current branch & dirty tree: `git --no-optional-locks -C '<abs_path>' status --short --branch`
   - Linked worktrees (ignore `prunable` and `bare` entries, cap at 5 active
-    worktrees): `git --no-optional-locks -C "<abs_path>" worktree list --porcelain`
+    worktrees): `git --no-optional-locks -C '<abs_path>' worktree list --porcelain`
   - User commits since last tracked sheet (anchor midnight to avoid dropping
     morning commits; pass `--fixed-strings` so `+` in emails such as noreply
     addresses matches literally; treat an empty repo with unborn `HEAD` as 0
     commits; on Day 1 with no `<last_date>`, default to `3 days ago`):
     ```bash
-    author_email="$(git --no-optional-locks -C "<abs_path>" config user.email 2>/dev/null || true)"
-    git --no-optional-locks -C "<abs_path>" log --branches --since="<last_date> 00:00:00" --fixed-strings ${author_email:+--author="$author_email"} --oneline -n 15
+    author_email="$(git --no-optional-locks -C '<abs_path>' config user.email 2>/dev/null || true)"
+    git --no-optional-locks -C '<abs_path>' log --branches --since='<last_date> 00:00:00' --fixed-strings ${author_email:+--author="$author_email"} --oneline -n 15
     ```
-    (On Windows PowerShell or non-POSIX shells, run the equivalent native
-    command without POSIX parameter expansion.)
+    (Keep `--author="$author_email"` double-quoted for variable expansion; on
+    Windows PowerShell or non-POSIX shells, run the equivalent native command
+    without POSIX parameter expansion.)
 - **GitHub via `gh`** (when `gh` is `enabled` and the active row is backed by
   GitHub/GHES `[HOST/]owner/repo`):
   - Validate `<host>` and `<slug>` contain no whitespace, shell metacharacters,
@@ -133,8 +138,10 @@ default to limit prompt-injection surface and token cost), and fast:
   **every** write command (`create`, `comment`, `edit`, `close`) so invoking
   from another `cwd` can never write to the wrong repository.
 - **No duplicate issues**: before proposing `gh issue create`, run a quick
-  read-only check across open and closed issues:
-  `gh issue list -R '<slug>' --state all --search "<keywords>" --limit 5 --json number,title,state`
+  read-only check across open and closed issues, passing `<keywords>` in
+  literal single quotes (escaping internal `'` as `'\''`) or via direct argv so
+  backticks or `$VAR` in task/PR titles never expand in the shell:
+  `gh issue list -R '<slug>' --state all --search '<keywords>' --limit 5 --json number,title,state`
   to verify an equivalent issue does not already exist.
 - **Safe CLI defaults**:
   - Prefer `gh issue comment` over `gh issue edit --body` when appending context
@@ -142,7 +149,8 @@ default to limit prompt-injection surface and token cost), and fast:
     first and show a diff.
   - Pass multi-line or shell-sensitive bodies via `--body-file - <<'EOF' ... EOF`
     for `create`, `comment`, and `edit` (and pass `--title` or short single-line
-    `--comment` in literal single quotes `'...'` with no shell expansion).
+    `--comment` in literal single quotes `'...'` with internal `'` escaped as
+    `'\''`, or via direct argv with no shell expansion).
   - Because `gh issue close` does **not** accept `--body-file`, when closing
     with a multi-line or shell-sensitive closing note run
     `gh issue comment <id> -R '<slug>' --body-file - <<'EOF' ... EOF` first,

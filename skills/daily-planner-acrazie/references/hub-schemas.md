@@ -44,11 +44,13 @@ tools or passing paths to `git -C`.
    override the default.
 4. **Non-repo guard**: before creating or writing to `<target>`, walk up to the
    nearest existing directory (`<nearest_existing_dir>`) when `<target>` does
-   not exist yet, and run `git --no-optional-locks -C "<nearest_existing_dir>"
-   rev-parse --is-inside-work-tree` so it never fails open with exit 128.
-   Refuse any application Git repository (allow a dedicated private notes Git
-   repo only when the hub itself is its root and explicitly chosen by the
-   user), and refuse `$HOME` / `%USERPROFILE%` root or `/tmp` / `%TEMP%`.
+   not exist yet, and run `git --no-optional-locks -C '<nearest_existing_dir>'
+   rev-parse --is-inside-work-tree` (passing the expanded absolute path in
+   literal single quotes with internal `'` escaped as `'\''`, or via direct
+   argv) so it never fails open with exit 128 or expands shell syntax. Refuse
+   any application Git repository (allow a dedicated private notes Git repo
+   only when the hub itself is its root and explicitly chosen by the user), and
+   refuse `$HOME` / `%USERPROFILE%` root or `/tmp` / `%TEMP%`.
 5. **Sandbox fallback**: if the current harness blocks reading/writing outside
    the active workspace, explain the sandbox limit clearly and ask the user to
    grant access, supply a permitted path, or copy-paste the proposed Markdown
@@ -91,7 +93,7 @@ counters in YAML frontmatter. Keep **one occurrence per task** on a day sheet.
 | `[ ]` | `todo` | Planned, not started |
 | `[-]` | `in_progress` | Actively underway |
 | `[x]` | `done` | Completed |
-| `[>]` | `carried_over` | Leaves this sheet for a future workday; increment `[carry: N]` once at transition (except pre-deferred P1 items) |
+| `[>]` | `carried_over` | Leaves this sheet for a future workday; increment `[carry: N]` only when transitioning from `[ ]`/`[-]` to `[>]` (never re-increment existing `[>]` lines) |
 | `[~]` | `invalidated` | Already done, obsolete, or intentionally dropped — mutate in place and append `*Reason: ...*` |
 
 - **Parked items (canonical form)**: when parking a task out of daily rotation
@@ -158,7 +160,7 @@ updates of this skill). Set `none` if unused.
 - Flexible blocks: Morning / Afternoon (adapt to preference)
 - Recurring fixed meetings or focus windows: <optional summary>
 - Morning style: Active co-construction (~10–15 min) unless `morning_mode_default: express`
-- Backup / sync note: <e.g., local only or private Git repo; never public>
+- Backup / sync note: <e.g., local only or private Git repo; never public or org-internal>
 
 ## Connected Tools & Discovery
 
@@ -219,8 +221,11 @@ projects:
 ```
 
 Keep `projects:` synchronized with the projects actually referenced on the
-sheet. Use `sheet_type: isolated` for ad-hoc weekend, holiday, or paused-rotation
-sheets so they do not break the Friday-to-Monday carry-over chain.
+sheet. Use `sheet_type: isolated` for ad-hoc weekend, holiday, paused-rotation,
+or unreconciled skipped-morning sheets (Mode 3 / Mode 4) so they never break
+the prior `workday` carry-over chain; promote a skipped-morning sheet to
+`sheet_type: workday` only once Mode 2 or Mode 4 reconciles the prior
+`workday`'s `[>]` items.
 
 ## BACKLOG.md template
 

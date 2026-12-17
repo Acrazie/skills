@@ -7,11 +7,14 @@ or absences, capturing blockers, closing a day, or running a weekly review and
 ## Carry-over counting & `>= 3` alert protocol
 
 Keep `[carry: N]` deterministic and drift-free:
-- **Single increment rule**: increment `[carry: N]` **exactly once** when an
-  item leaves a day sheet as `[>]` (during Mode 4 evening close or Mode 2
-  prior-day catch-up). Never increment it a second time when importing from a
-  `status: closed` sheet in Layer 1, and do not re-increment an already-deferred
-  `- [>] <task> [carry: N] *(deferred — P1/meetings)*` line at Mode 4 close.
+- **Single increment rule**: increment `[carry: N]` **only** when a line
+  transitions from `[ ]`/`[-]` to `[>]` (during Mode 4 evening close or Mode 2
+  prior-day catch-up). Never increment `[carry: N]` a second time when
+  importing from a `status: closed` sheet in Layer 1, and **never** re-increment
+  any line already marked `[>]` on re-close (whether pre-deferred via
+  `*(deferred — P1/meetings)*` or carried prior to a Mode 3 reopen). If Mode 3
+  reopens a closed sheet and resumes an existing `[>]` back to `[-]`/`[ ]`,
+  reverse its close `+1` (remove `[carry: 1]` or decrement `N` to `N-1`).
 - **Count carry-overs, not calendar days**: express the threshold strictly as
   **`>= 3 carry-overs`** (three workday transitions), so weekends, holidays, or
   isolated ad-hoc sheets (`sheet_type: isolated`) never cause false positives.
@@ -22,9 +25,11 @@ Keep `[carry: N]` deterministic and drift-free:
   coming in as `[>]` from an already-`closed` prior sheet is dropped or parked
   in Mode 2, leave the closed sheet immutable and record its disposition line
   on today's sheet (under `Unplanned Work & Live Adjustments`).
-- **Exempt `isolated` sheets**: creating an isolated weekend, holiday, or
-  ad-hoc sheet (`sheet_type: isolated`) does not require triaging the prior
-  `workday` sheet's carry-overs.
+- **Exempt `isolated` sheets**: creating an isolated weekend, holiday, ad-hoc,
+  or unreconciled skipped-morning sheet (`sheet_type: isolated`) does not
+  require triaging the prior `workday` sheet's carry-overs; promote a
+  skipped-morning sheet to `sheet_type: workday` only once Mode 2 or Mode 4
+  explicitly reconciles them.
 - **Reset rules**: reset `[carry: 0]` (omit the tag) when an item is sliced
   into a new smaller step or unparked from `BACKLOG.md`.
 - **Alert scope**: trigger the `>= 3 carry-overs` alert on **`Key Priorities`
